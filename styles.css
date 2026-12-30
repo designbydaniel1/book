@@ -2,6 +2,7 @@
   --bg: #f8f6f1;
   --surface: #fffdf9;
   --surface-elevated: #ffffff;
+  --cover-bg: #ebe7de;
   --surface-muted: rgba(0, 0, 0, 0.06);
   --surface-muted-hover: rgba(0, 0, 0, 0.10);
   --border: rgba(0, 0, 0, 0.10);
@@ -67,6 +68,7 @@
   --bg: #0e1116;
   --surface: #1a1e25;
   --surface-elevated: #222731;
+  --cover-bg: #232831;
   --surface-muted: rgba(255, 255, 255, 0.09);
   --surface-muted-hover: rgba(255, 255, 255, 0.14);
   --border: rgba(255, 255, 255, 0.12);
@@ -801,7 +803,7 @@ select:focus {
   border-radius: 6px;
   overflow: hidden;
   border: 1px solid var(--border);
-  background: var(--surface-muted);
+  background: var(--cover-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1028,7 +1030,7 @@ select:focus {
   border-radius: 6px;
   overflow: hidden;
   border: 1px solid var(--border);
-  background: var(--surface-muted);
+  background: var(--cover-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1051,7 +1053,6 @@ select:focus {
   left: 0;
   top: 29px;
   z-index: 1;
-  opacity: 0.94;
 }
 
 .series-cover-slot.slot-right {
@@ -1060,7 +1061,6 @@ select:focus {
   right: 0;
   top: 29px;
   z-index: 1;
-  opacity: 0.94;
 }
 
 .series-cover-slot img {
