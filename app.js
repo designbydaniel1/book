@@ -82,7 +82,13 @@
   const gradeSelect = document.getElementById("gradeSelect");
   const teenSelect = document.getElementById("teenSelect");
   const updatesSelect = document.getElementById("updatesSelect");
+  const updatesFilterGroup = document.getElementById("updatesFilterGroup");
   const sortSelect = document.getElementById("sortSelect");
+
+  const activeFilterChips = document.getElementById("activeFilterChips");
+  const filtersPanel = document.getElementById("filtersPanel");
+  const mobileFiltersToggleBtn = document.getElementById("mobileFiltersToggleBtn");
+  const mobileFiltersBadge = document.getElementById("mobileFiltersBadge");
 
   const seriesSequentialSelect = document.getElementById("seriesSequentialSelect");
   const seriesStatusSelect = document.getElementById("seriesStatusSelect");
@@ -486,6 +492,151 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#039;");
+  }
+
+  function highlightText(str) {
+    const raw = String(str || "");
+    const safe = escapeHtml(raw);
+    const q = (activeIsbn && activeIsbnQueryTitle ? activeIsbnQueryTitle : state.query).trim();
+    if (!q) return safe;
+    const terms = q
+      .split(/\s+/)
+      .filter((t) => t.length >= 2)
+      .map((t) => escapeHtml(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    if (terms.length === 0) return safe;
+    const re = new RegExp(`(${terms.join("|")})`, "gi");
+    return safe.replace(re, `<mark class="search-hl">$1</mark>`);
+  }
+
+  function syncUpdatesVisibility() {
+    const show = state.reviewer === "Bnos Malka Academy";
+    if (updatesFilterGroup) updatesFilterGroup.hidden = !show;
+    bookFiltersGrid.classList.toggle("is-bma", show);
+    if (!show && state.updates !== "all") {
+      state.updates = "all";
+      updatesSelect.value = "all";
+    }
+  }
+
+  function renderActiveFilterChips() {
+    const chips = [];
+    if (state.mode === "series") {
+      if (state.seriesSequential !== "all") {
+        chips.push({
+          label: state.seriesSequential === "sequential" ? "Sequential only" : "Non-sequential only",
+          clear: () => {
+            state.seriesSequential = "all";
+            seriesSequentialSelect.value = "all";
+          }
+        });
+      }
+      if (state.seriesStatus !== "all") {
+        chips.push({
+          label: state.seriesStatus === "inappropriate" ? "Inappropriate only" : "Exclude Inappropriate",
+          clear: () => {
+            state.seriesStatus = "all";
+            seriesStatusSelect.value = "all";
+          }
+        });
+      }
+      if (state.seriesGrade !== "any") {
+        const gLabel = state.seriesGrade === "unlisted" ? "Grade: Unlisted" : state.seriesGrade === "0" ? "Grade: K" : `Grade ${state.seriesGrade}`;
+        chips.push({
+          label: gLabel,
+          clear: () => {
+            state.seriesGrade = "any";
+            seriesGradeSelect.value = "any";
+          }
+        });
+      }
+      if (state.seriesTeen !== "all") {
+        chips.push({
+          label: state.seriesTeen === "teen" ? "Only Teen Series" : "Only non-Teen Series",
+          clear: () => {
+            state.seriesTeen = "all";
+            seriesTeenSelect.value = "all";
+          }
+        });
+      }
+    } else {
+      if (state.reviewer !== "all") {
+        chips.push({
+          label: state.reviewer,
+          clear: () => {
+            state.reviewer = "all";
+            reviewerSelect.value = "all";
+            syncRatingOptions();
+            syncUpdatesVisibility();
+          }
+        });
+      }
+      if (state.rating !== "all") {
+        const opt = ratingSelect.options[ratingSelect.selectedIndex];
+        chips.push({
+          label: opt ? opt.text : state.rating,
+          clear: () => {
+            state.rating = "all";
+            ratingSelect.value = "all";
+          }
+        });
+      }
+      if (state.grade !== "any") {
+        const gLabel = state.grade === "unlisted" ? "Grade: Unlisted" : state.grade === "0" ? "Grade: K" : `Grade ${state.grade}`;
+        chips.push({
+          label: gLabel,
+          clear: () => {
+            state.grade = "any";
+            gradeSelect.value = "any";
+          }
+        });
+      }
+      if (state.teen !== "all") {
+        chips.push({
+          label: state.teen === "teen" ? "Only Teen Books" : "Only non-Teen Books",
+          clear: () => {
+            state.teen = "all";
+            teenSelect.value = "all";
+          }
+        });
+      }
+      if (state.updates !== "all") {
+        const uOpt = updatesSelect.options[updatesSelect.selectedIndex];
+        chips.push({
+          label: uOpt ? `2015: ${uOpt.text}` : state.updates,
+          clear: () => {
+            state.updates = "all";
+            updatesSelect.value = "all";
+          }
+        });
+      }
+    }
+
+    if (mobileFiltersBadge) {
+      mobileFiltersBadge.hidden = chips.length === 0;
+      mobileFiltersBadge.textContent = String(chips.length);
+    }
+
+    if (!activeFilterChips) return;
+    if (chips.length === 0) {
+      activeFilterChips.hidden = true;
+      activeFilterChips.innerHTML = "";
+      return;
+    }
+
+    activeFilterChips.hidden = false;
+    activeFilterChips.innerHTML = "";
+    chips.forEach((chip) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "filter-chip";
+      btn.innerHTML = `${escapeHtml(chip.label)} <span aria-hidden="true">×</span>`;
+      btn.setAttribute("aria-label", `Remove filter: ${chip.label}`);
+      btn.addEventListener("click", () => {
+        chip.clear();
+        render();
+      });
+      activeFilterChips.appendChild(btn);
+    });
   }
 
   // ---- Book Enrichment: Open Library (primary) + Google Books (fallback cover + link) ----
@@ -908,7 +1059,7 @@
     }
 
     const subParts = [];
-    if (book.author) subParts.push(escapeHtml(book.author));
+    if (book.author) subParts.push(highlightText(book.author));
     if (book.reviewDate) subParts.push(`Reviewed ${escapeHtml(book.reviewDate)}`);
     const authorLine = subParts.join(` <span class="book-ol-dot" aria-hidden="true">·</span> `);
 
@@ -916,14 +1067,14 @@
     const hasSeriesOverview = seriesKey && seriesOverviewSet.has(seriesKey);
     const seriesLine = book.series
       ? hasSeriesOverview
-        ? `<p class="book-series">Series: <button type="button" class="series-link-btn" data-series="${escapeHtml(book.series)}">${escapeHtml(book.series)} →</button></p>`
-        : `<p class="book-series">Series: <span>${escapeHtml(book.series)}</span></p>`
+        ? `<p class="book-series">Series: <button type="button" class="series-link-btn" data-series="${escapeHtml(book.series)}">${highlightText(book.series)} →</button></p>`
+        : `<p class="book-series">Series: <span>${highlightText(book.series)}</span></p>`
       : "";
 
     const rawComments = book.comments || "";
     const isLongComment = rawComments.length > 260 || rawComments.split("\n").length > 3;
     const commentsText = rawComments
-      ? escapeHtml(rawComments)
+      ? highlightText(rawComments)
       : "<em>No comment provided.</em>";
 
     card.innerHTML = `
@@ -933,7 +1084,7 @@
       <div class="book-body">
         <div class="book-top">
           <div class="book-heading">
-            <h2 class="book-title">${escapeHtml(book.title)}</h2>
+            <h2 class="book-title">${highlightText(book.title)}</h2>
             <p class="book-author">${authorLine}</p>
             ${seriesLine}
             <p class="book-ol-meta" aria-live="polite"></p>
@@ -998,7 +1149,7 @@
     const rawComments = item.comments || "";
     const isLongComment = rawComments.length > 260 || rawComments.split("\n").length > 3;
     const commentsText = rawComments
-      ? escapeHtml(rawComments)
+      ? highlightText(rawComments)
       : "<em>No series overview comment provided.</em>";
 
     const seriesKey = (item.series || "").trim().toLowerCase();
@@ -1029,8 +1180,8 @@
       <div class="book-body">
         <div class="book-top">
           <div class="book-heading">
-            <h2 class="book-title">${escapeHtml(item.series)}</h2>
-            <p class="book-author">${escapeHtml(item.author || "Various authors")}</p>
+            <h2 class="book-title">${highlightText(item.series)}</h2>
+            <p class="book-author">${highlightText(item.author || "Various authors")}</p>
           </div>
           <div class="book-meta">
             ${reviewerBadge}
@@ -1142,7 +1293,15 @@
 
     clearSearchBtn.hidden = state.query.length === 0;
     resetFiltersBtn.hidden = !hasActiveFilters();
+    syncUpdatesVisibility();
+    renderActiveFilterChips();
     updateResultsCount(filteredCount);
+
+    // Live tab counts reflecting current search / filters
+    const liveBookCount = isSeries ? getFilteredBooks().length : filteredCount;
+    const liveSeriesCount = isSeries ? filteredCount : getFilteredSeries().length;
+    tabBooksCount.textContent = `(${liveBookCount.toLocaleString()})`;
+    tabSeriesCount.textContent = `(${liveSeriesCount.toLocaleString()})`;
 
     if (filteredCount === 0) {
       resultsList.innerHTML = "";
@@ -1664,9 +1823,17 @@
     render();
   });
 
+  if (mobileFiltersToggleBtn && filtersPanel) {
+    mobileFiltersToggleBtn.addEventListener("click", () => {
+      const open = filtersPanel.classList.toggle("is-open");
+      mobileFiltersToggleBtn.setAttribute("aria-expanded", String(open));
+    });
+  }
+
   reviewerSelect.addEventListener("change", (e) => {
     state.reviewer = e.target.value;
     syncRatingOptions();
+    syncUpdatesVisibility();
     render();
   });
 
