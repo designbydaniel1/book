@@ -1491,9 +1491,26 @@
   });
   // ---- ISBN Lookup (Open Library + Google Books) & Barcode/QR Scanner ----
   function extractIsbn(raw) {
-    const cleaned = String(raw || "").replace(/[^0-9Xx]/g, "").toUpperCase();
-    if (/^\d{13}$/.test(cleaned)) return cleaned;
-    if (/^\d{9}[\dX]$/.test(cleaned)) return cleaned;
+    const text = String(raw || "").trim();
+    if (!text) return null;
+    // Strip common prefixes like "ISBN:", "ISBN-13:", "ISBN 10"
+    const stripped = text.replace(/\bISBN(?:[- ]?(?:10|13))?\s*:?\s*/gi, " ");
+    // Match a standalone 13-digit or 10-digit ISBN (with optional hyphens/spaces)
+    const m13 = stripped.match(/(?:^|\D)(97[89][\d -]{10,16}\d)(?:\D|$)/);
+    if (m13) {
+      const digits = m13[1].replace(/\D/g, "");
+      if (digits.length === 13) return digits;
+    }
+    const mAny13 = stripped.match(/(?:^|\D)(\d[\d -]{11,16}\d)(?:\D|$)/);
+    if (mAny13) {
+      const digits = mAny13[1].replace(/\D/g, "");
+      if (digits.length === 13) return digits;
+    }
+    const m10 = stripped.match(/(?:^|\D)(\d[\d -]{8,12}[\dXx])(?:\D|$)/);
+    if (m10) {
+      const digits = m10[1].replace(/[^0-9Xx]/g, "").toUpperCase();
+      if (/^\d{9}[\dX]$/.test(digits)) return digits;
+    }
     return null;
   }
 
@@ -1632,7 +1649,9 @@
 
     const title = (ol && ol.title) || (gb && gb.title) || "";
     const author = (ol && ol.author) || (gb && gb.author) || "";
-    const cleanedTitle = cleanTitleForSearch(title);
+    // Drop subtitle after ":" / "(" / "[" so edition suffixes don't hide matching reviews
+    const baseTitle = title.split(/[:(\[]/)[0].trim() || title;
+    const cleanedTitle = cleanTitleForSearch(baseTitle);
     activeIsbnQueryTitle = cleanedTitle;
 
     const filtered = getFilteredBooks();
@@ -1652,6 +1671,7 @@
 
   function handleQueryChange(val) {
     state.query = val;
+    clearSearchBtn.hidden = val.length === 0;
     clearTimeout(isbnDebounceTimer);
     const isbn = extractIsbn(val);
     if (isbn) {
@@ -1828,6 +1848,17 @@
 
   searchInput.addEventListener("input", (e) => {
     handleQueryChange(e.target.value);
+  });
+
+  searchInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const isbn = extractIsbn(searchInput.value);
+      if (isbn) {
+        e.preventDefault();
+        clearTimeout(isbnDebounceTimer);
+        lookupIsbn(isbn);
+      }
+    }
   });
 
   clearSearchBtn.addEventListener("click", () => {
