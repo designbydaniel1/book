@@ -1799,6 +1799,33 @@
     }
   }
 
+  // Show Scan button only on devices/contexts that actually support camera scanning
+  (function detectScannerSupport() {
+    if (!scanBtn) return;
+    const hasGetUserMedia =
+      window.isSecureContext &&
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === "function";
+    if (!hasGetUserMedia) {
+      scanBtn.hidden = true;
+      return;
+    }
+    if (typeof navigator.mediaDevices.enumerateDevices === "function") {
+      navigator.mediaDevices
+        .enumerateDevices()
+        .then((devices) => {
+          const hasCamera = devices.some((d) => d.kind === "videoinput");
+          scanBtn.hidden = !hasCamera;
+        })
+        .catch(() => {
+          // Keep visible if browser blocks enumeration prior to permission
+          scanBtn.hidden = false;
+        });
+    } else {
+      scanBtn.hidden = false;
+    }
+  })();
+
   scanBtn.addEventListener("click", () => {
     manualIsbnInput.value = "";
     if (typeof scannerModal.showModal === "function") {
