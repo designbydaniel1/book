@@ -941,6 +941,12 @@ select:focus {
   height: 100%;
 }
 
+.html5-qr-reader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+}
+
 .scanner-guide-box {
   position: absolute;
   inset: 22% 14%;

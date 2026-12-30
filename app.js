@@ -2152,27 +2152,44 @@
   }
 
   async function startScanner() {
+    const guideBox = scannerModal.querySelector(".scanner-guide-box");
     scannerStatus.textContent = "Starting camera…";
     scannerVideo.hidden = false;
     html5QrReader.hidden = true;
+    if (guideBox) guideBox.hidden = false;
 
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       scannerStatus.textContent = "Camera unavailable here (requires HTTPS or localhost). Type the ISBN below.";
       return;
     }
 
-    if ("BarcodeDetector" in window) {
+    // Only use native BarcodeDetector if it actually supports ISBN (ean_13) on this browser
+    let canUseNativeIsbn = false;
+    if ("BarcodeDetector" in window && typeof window.BarcodeDetector.getSupportedFormats === "function") {
+      try {
+        const supported = await window.BarcodeDetector.getSupportedFormats();
+        canUseNativeIsbn = supported.includes("ean_13");
+      } catch (_) {
+        canUseNativeIsbn = false;
+      }
+    }
+
+    if (canUseNativeIsbn) {
       try {
         const detector = new window.BarcodeDetector({
           formats: ["ean_13", "ean_8", "upc_a", "upc_e", "qr_code"]
         });
         cameraStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
           audio: false
         });
         scannerVideo.srcObject = cameraStream;
         await scannerVideo.play();
-        scannerStatus.textContent = "Point your camera at the book’s ISBN barcode or QR code.";
+        scannerStatus.textContent = "Hold the book’s back-cover ISBN barcode inside the frame.";
 
         const tick = async () => {
           if (!cameraStream || !scannerModal.open) return;
@@ -2191,27 +2208,76 @@
         return;
       } catch (err) {
         await stopScanner();
-        scannerStatus.textContent = "Camera permission denied or unavailable. Type the ISBN below.";
-        return;
+        if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+          scannerStatus.textContent = "Camera permission was denied. Allow camera access in your browser settings, or type the ISBN below.";
+          return;
+        }
+        // Otherwise fall through to html5-qrcode fallback
       }
     }
 
-    // Fallback for iOS Safari / browsers without BarcodeDetector
+    // Cross-browser fallback (iOS Safari, Firefox, desktop Chrome/macOS) via html5-qrcode
     try {
-      scannerStatus.textContent = "Loading scanner for your browser…";
+      scannerStatus.textContent = "Loading barcode scanner…";
       await loadHtml5QrcodeScript();
       scannerVideo.hidden = true;
       html5QrReader.hidden = false;
-      html5QrInstance = new window.Html5Qrcode("html5QrReader");
-      await html5QrInstance.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 250, height: 150 } },
-        (text) => onScanSuccess(text),
-        () => {}
-      );
-      scannerStatus.textContent = "Point your camera at the book’s ISBN barcode or QR code.";
-    } catch (_) {
-      scannerStatus.textContent = "Could not start camera scanner. Type the ISBN below.";
+      if (guideBox) guideBox.hidden = true;
+
+      const formats = window.Html5QrcodeSupportedFormats
+        ? [
+            window.Html5QrcodeSupportedFormats.EAN_13,
+            window.Html5QrcodeSupportedFormats.EAN_8,
+            window.Html5QrcodeSupportedFormats.UPC_A,
+            window.Html5QrcodeSupportedFormats.UPC_E,
+            window.Html5QrcodeSupportedFormats.QR_CODE
+          ]
+        : undefined;
+
+      html5QrInstance = new window.Html5Qrcode("html5QrReader", formats ? { formatsToSupport: formats } : undefined);
+
+      // Prefer rear camera on mobile, gracefully fall back to any available camera on laptops/desktops
+      const startConfig = {
+        fps: 10,
+        qrbox: (vw, vh) => ({
+          width: Math.max(120, Math.min(280, Math.floor(vw * 0.8))),
+          height: Math.max(80, Math.min(160, Math.floor(vh * 0.55)))
+        }),
+        aspectRatio: 1.3333
+      };
+
+      try {
+        await html5QrInstance.start(
+          { facingMode: "environment" },
+          startConfig,
+          (text) => onScanSuccess(text),
+          () => {}
+        );
+      } catch (_) {
+        const cams = await window.Html5Qrcode.getCameras();
+        if (!cams || cams.length === 0) {
+          throw new Error("No camera found on this device.");
+        }
+        const preferred =
+          cams.find((c) => /back|rear|environment/i.test(c.label || "")) || cams[0];
+        await html5QrInstance.start(
+          preferred.id,
+          startConfig,
+          (text) => onScanSuccess(text),
+          () => {}
+        );
+      }
+
+      scannerStatus.textContent = "Hold the book’s back-cover ISBN barcode inside the frame.";
+    } catch (err) {
+      await stopScanner();
+      const msg =
+        err && (err.name === "NotAllowedError" || /permission|denied/i.test(String(err.message || err)))
+          ? "Camera permission was denied. Allow camera access in your browser settings, or type the ISBN below."
+          : err && /No camera/i.test(String(err.message || err))
+          ? "No camera detected on this device. Type the ISBN below."
+          : "Could not start the camera scanner. Type the ISBN below.";
+      scannerStatus.textContent = msg;
     }
   }
 
@@ -2230,11 +2296,15 @@
       navigator.mediaDevices
         .enumerateDevices()
         .then((devices) => {
+          // On some mobile browsers (iOS Safari), enumerateDevices returns [] before permission
+          if (devices.length === 0) {
+            scanBtn.hidden = false;
+            return;
+          }
           const hasCamera = devices.some((d) => d.kind === "videoinput");
           scanBtn.hidden = !hasCamera;
         })
         .catch(() => {
-          // Keep visible if browser blocks enumeration prior to permission
           scanBtn.hidden = false;
         });
     } else {
