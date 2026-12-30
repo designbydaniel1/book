@@ -1238,7 +1238,9 @@
   function syncModeUI() {
     const isSeries = state.mode === "series";
     tabBooksBtn.setAttribute("aria-selected", String(!isSeries));
+    tabBooksBtn.setAttribute("tabindex", isSeries ? "-1" : "0");
     tabSeriesBtn.setAttribute("aria-selected", String(isSeries));
+    tabSeriesBtn.setAttribute("tabindex", isSeries ? "0" : "-1");
     bookFiltersGrid.hidden = isSeries;
     seriesFiltersGrid.hidden = !isSeries;
     searchInput.placeholder = isSeries
@@ -1447,6 +1449,20 @@
     syncModeUI();
     render();
     syncUrl(true);
+  });
+
+  // Keyboard navigation for Books / Series tablist (ArrowLeft / ArrowRight / Home / End)
+  [tabBooksBtn, tabSeriesBtn].forEach((tab) => {
+    tab.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Home" || e.key === "End") {
+        e.preventDefault();
+        const goSeries =
+          e.key === "End" ? true : e.key === "Home" ? false : tab === tabBooksBtn;
+        const targetBtn = goSeries ? tabSeriesBtn : tabBooksBtn;
+        targetBtn.focus();
+        targetBtn.click();
+      }
+    });
   });
 
   seriesSequentialSelect.addEventListener("change", (e) => {

@@ -22,7 +22,7 @@
 
   /* Rating colors */
   --ok-bg: #e6f4ea;
-  --ok-fg: #15803d;
+  --ok-fg: #126b32;
   --ok-bd: #b7dfc2;
 
   --okq-bg: #eef7e3;
@@ -30,15 +30,15 @@
   --okq-bd: #cde3ae;
 
   --okqq-bg: #fef6df;
-  --okqq-fg: #9a5b00;
+  --okqq-fg: #8c5200;
   --okqq-bd: #f0d791;
 
   --nq-bg: rgba(194, 65, 12, 0.10);
-  --nq-fg: #c2410c;
+  --nq-fg: #b23808;
   --nq-bd: rgba(194, 65, 12, 0.30);
 
   --n-bg: rgba(220, 38, 38, 0.10);
-  --n-fg: #dc2626;
+  --n-fg: #b91c1c;
   --n-bd: rgba(220, 38, 38, 0.30);
 
   --c-bg: rgba(0, 98, 228, 0.10);
@@ -135,6 +135,45 @@
 
 [hidden] {
   display: none !important;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -100px;
+  z-index: 1000;
+  padding: 10px 14px;
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  box-shadow: var(--shadow-md);
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+[data-theme="dark"] .skip-link {
+  color: #0e1116;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 body {
@@ -401,6 +440,10 @@ body {
   color: #ffffff;
   font-size: 0.72rem;
   font-weight: 700;
+}
+
+[data-theme="dark"] .mobile-filters-badge {
+  color: #0e1116;
 }
 
 .active-filter-chips {
@@ -1440,6 +1483,33 @@ select:focus {
 }
 
 @media (max-width: 640px) {
+  .container {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  .icon-btn,
+  .scan-btn,
+  .mobile-filters-btn,
+  .view-tab {
+    min-height: 44px;
+  }
+
+  .icon-btn {
+    min-width: 44px;
+  }
+
+  .clear-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  select,
+  .manual-isbn-form input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
   .mobile-filters-btn {
     display: inline-flex;
   }
@@ -1454,6 +1524,21 @@ select:focus {
 }
 
 @media (max-width: 480px) {
+  .book-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px;
+  }
+
+  .series-cover-stack {
+    align-self: center;
+  }
+
+  .book-cover-wrap {
+    align-self: center;
+  }
+
   .filters-grid,
   .filters-grid.is-bma,
   .series-filters-grid {

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Kosher Books — Book Finder</title>
     <meta name="theme-color" content="#F8F6F1" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)" />
@@ -12,9 +12,10 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=6" />
+    <link rel="stylesheet" href="styles.css?v=7" />
   </head>
   <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <header class="site-header">
       <div class="container header-inner">
         <div>
@@ -38,7 +39,7 @@
       </div>
     </header>
 
-    <main class="container main-content">
+    <main id="main-content" class="container main-content" tabindex="-1">
       <!-- Search & Filter Panel -->
       <section class="controls-card" aria-label="Search and filters">
         <div class="search-row">
@@ -90,6 +91,8 @@
               type="button"
               role="tab"
               aria-selected="true"
+              aria-controls="resultsList"
+              tabindex="0"
             >
               Books <span id="tabBooksCount" class="tab-count"></span>
             </button>
@@ -99,6 +102,8 @@
               type="button"
               role="tab"
               aria-selected="false"
+              aria-controls="resultsList"
+              tabindex="-1"
             >
               Series <span id="tabSeriesCount" class="tab-count"></span>
             </button>
@@ -417,6 +422,6 @@
     <script src="books-data.js"></script>
     <script src="kosherbooks-data.js"></script>
     <script src="series-data.js"></script>
-    <script src="app.js?v=4"></script>
+    <script src="app.js?v=5"></script>
   </body>
 </html>
