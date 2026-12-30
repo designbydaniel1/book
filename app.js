@@ -20,6 +20,24 @@
     seriesList.map((s) => (s.series || "").trim().toLowerCase()).filter(Boolean)
   );
 
+  // Slug helpers for clean shareable URLs (#/series/harry-potter/books)
+  function slugifySeries(name) {
+    return String(name || "")
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+
+  const seriesBySlug = new Map();
+  seriesList.forEach((s) => {
+    const slug = slugifySeries(s.series);
+    if (slug && !seriesBySlug.has(slug)) {
+      seriesBySlug.set(slug, s.series);
+    }
+  });
+
   const PAGE_SIZE = 40;
   let visibleCount = PAGE_SIZE;
   let lastFiltered = [];
@@ -93,6 +111,162 @@
   let activeIsbn = null;
   let activeIsbnQueryTitle = "";
   let isbnDebounceTimer = null;
+
+  // URL routing guard to avoid feedback loops
+  let isApplyingRoute = false;
+
+  function buildHashUrl() {
+    if (activeIsbn) {
+      return `#/isbn/${encodeURIComponent(activeIsbn)}`;
+    }
+
+    const params = new URLSearchParams();
+    if (state.mode === "series") {
+      if (state.query.trim()) params.set("q", state.query.trim());
+      if (state.seriesSequential !== "all") params.set("seq", state.seriesSequential);
+      if (state.seriesStatus !== "all") params.set("status", state.seriesStatus);
+      if (state.seriesGrade !== "any") params.set("grade", state.seriesGrade);
+      if (state.seriesTeen !== "all") params.set("teen", state.seriesTeen);
+      if (state.seriesSort !== "series") params.set("sort", state.seriesSort);
+      const qs = params.toString();
+      return qs ? `#/series?${qs}` : "#/series";
+    }
+
+    if (seriesReturnContext && seriesReturnContext.seriesName) {
+      const slug = slugifySeries(seriesReturnContext.seriesName);
+      if (state.reviewer !== "all") params.set("reviewer", state.reviewer);
+      if (state.rating !== "all") params.set("rating", state.rating);
+      if (state.grade !== "any") params.set("grade", state.grade);
+      if (state.teen !== "all") params.set("teen", state.teen);
+      if (state.updates !== "all") params.set("updates", state.updates);
+      if (state.sort !== "author") params.set("sort", state.sort);
+      const qs = params.toString();
+      return qs ? `#/series/${slug}/books?${qs}` : `#/series/${slug}/books`;
+    }
+
+    if (state.query.trim()) params.set("q", state.query.trim());
+    if (state.reviewer !== "all") params.set("reviewer", state.reviewer);
+    if (state.rating !== "all") params.set("rating", state.rating);
+    if (state.grade !== "any") params.set("grade", state.grade);
+    if (state.teen !== "all") params.set("teen", state.teen);
+    if (state.updates !== "all") params.set("updates", state.updates);
+    if (state.sort !== "author") params.set("sort", state.sort);
+    const qs = params.toString();
+    return qs ? `#/books?${qs}` : "#/books";
+  }
+
+  function syncUrl(push = false) {
+    if (isApplyingRoute) return;
+    const nextHash = buildHashUrl();
+    if (window.location.hash === nextHash) return;
+    const url = `${window.location.pathname}${window.location.search}${nextHash}`;
+    if (push) {
+      history.pushState(null, "", url);
+    } else {
+      history.replaceState(null, "", url);
+    }
+  }
+
+  function applyRouteFromHash() {
+    isApplyingRoute = true;
+    try {
+      const raw = (window.location.hash || "").replace(/^#/, "");
+      const [pathPart, queryPart = ""] = raw.split("?");
+      const path = (pathPart || "/books").replace(/\/+$/, "") || "/books";
+      const params = new URLSearchParams(queryPart);
+
+      clearTimeout(isbnDebounceTimer);
+      clearIsbnState();
+      seriesReturnContext = null;
+
+      // #/isbn/<isbn>
+      const isbnMatch = path.match(/^\/isbn\/([0-9Xx-]+)$/);
+      if (isbnMatch) {
+        const isbn = extractIsbn(isbnMatch[1]);
+        if (isbn) {
+          searchInput.value = isbn;
+          state.query = isbn;
+          state.mode = "books";
+          syncModeUI();
+          syncRatingOptions();
+          lookupIsbn(isbn);
+          return;
+        }
+      }
+
+      // #/series/<slug>/books
+      const seriesBooksMatch = path.match(/^\/series\/([^/]+)\/books$/);
+      if (seriesBooksMatch) {
+        const slug = decodeURIComponent(seriesBooksMatch[1]);
+        const seriesName = seriesBySlug.get(slug) || slug.replace(/-/g, " ");
+        state.mode = "books";
+        state.query = seriesName;
+        state.reviewer = params.get("reviewer") || "all";
+        state.rating = params.get("rating") || "all";
+        state.grade = params.get("grade") || "any";
+        state.teen = params.get("teen") || "all";
+        state.updates = params.get("updates") || "all";
+        state.sort = params.get("sort") || "author";
+        seriesReturnContext = { query: "", scrollY: 0, seriesName };
+
+        searchInput.value = seriesName;
+        reviewerSelect.value = state.reviewer;
+        syncRatingOptions();
+        ratingSelect.value = state.rating;
+        gradeSelect.value = state.grade;
+        teenSelect.value = state.teen;
+        updatesSelect.value = state.updates;
+        sortSelect.value = state.sort;
+        syncModeUI();
+        render();
+        return;
+      }
+
+      // #/series
+      if (path === "/series") {
+        state.mode = "series";
+        state.query = params.get("q") || "";
+        state.seriesSequential = params.get("seq") || "all";
+        state.seriesStatus = params.get("status") || "all";
+        state.seriesGrade = params.get("grade") || "any";
+        state.seriesTeen = params.get("teen") || "all";
+        state.seriesSort = params.get("sort") || "series";
+
+        searchInput.value = state.query;
+        seriesSequentialSelect.value = state.seriesSequential;
+        seriesStatusSelect.value = state.seriesStatus;
+        seriesGradeSelect.value = state.seriesGrade;
+        seriesTeenSelect.value = state.seriesTeen;
+        seriesSortSelect.value = state.seriesSort;
+        syncModeUI();
+        render();
+        return;
+      }
+
+      // Default: #/books
+      state.mode = "books";
+      state.query = params.get("q") || "";
+      state.reviewer = params.get("reviewer") || "all";
+      state.rating = params.get("rating") || "all";
+      state.grade = params.get("grade") || "any";
+      state.teen = params.get("teen") || "all";
+      state.updates = params.get("updates") || "all";
+      state.sort = params.get("sort") || "author";
+
+      searchInput.value = state.query;
+      reviewerSelect.value = state.reviewer;
+      syncRatingOptions();
+      ratingSelect.value = state.rating;
+      gradeSelect.value = state.grade;
+      teenSelect.value = state.teen;
+      updatesSelect.value = state.updates;
+      sortSelect.value = state.sort;
+      syncModeUI();
+      render();
+    } finally {
+      isApplyingRoute = false;
+    }
+  }
 
   tabBooksCount.textContent = `(${books.length.toLocaleString()})`;
   tabSeriesCount.textContent = `(${seriesList.length.toLocaleString()})`;
@@ -793,11 +967,13 @@
     if (seriesJumpBtn) {
       seriesJumpBtn.addEventListener("click", () => {
         const name = seriesJumpBtn.getAttribute("data-series") || "";
+        seriesReturnContext = null;
         state.mode = "series";
         state.query = name;
         searchInput.value = name;
         syncModeUI();
         render();
+        syncUrl(true);
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     }
@@ -898,6 +1074,7 @@
         searchInput.value = name;
         syncModeUI();
         render();
+        syncUrl(true);
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     }
@@ -953,6 +1130,8 @@
   function render() {
     // Cancel pending metadata lookups for cards that are about to be replaced
     metaQueue.length = 0;
+
+    syncUrl(false);
 
     visibleCount = PAGE_SIZE;
     const isSeries = state.mode === "series";
@@ -1086,6 +1265,7 @@
     }
     syncModeUI();
     render();
+    syncUrl(true);
     if (ctx && typeof ctx.scrollY === "number") {
       requestAnimationFrame(() => window.scrollTo({ top: ctx.scrollY, behavior: "auto" }));
     }
@@ -1096,6 +1276,7 @@
     state.mode = "books";
     syncModeUI();
     render();
+    syncUrl(true);
   });
 
   tabSeriesBtn.addEventListener("click", () => {
@@ -1104,6 +1285,7 @@
     state.mode = "series";
     syncModeUI();
     render();
+    syncUrl(true);
   });
 
   seriesSequentialSelect.addEventListener("change", (e) => {
@@ -1551,7 +1733,10 @@
     }
   });
 
-  syncModeUI();
-  syncRatingOptions();
-  render();
+  window.addEventListener("hashchange", applyRouteFromHash);
+
+  applyRouteFromHash();
+  if (!window.location.hash) {
+    syncUrl(false);
+  }
 })();
