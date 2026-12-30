@@ -1535,10 +1535,45 @@ select:focus {
 
 @media (max-width: 480px) {
   .book-card {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 0;
+    align-items: start;
     padding: 14px;
+  }
+
+  .book-cover-wrap,
+  .series-cover-stack {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .book-body {
+    display: contents;
+  }
+
+  .book-top {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .book-comments {
+    grid-column: 1 / -1;
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+
+  .book-body > .toggle-comment-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 6px;
+  }
+
+  .series-card-footer {
+    grid-column: 1 / -1;
+    margin-top: 8px;
   }
 
   .series-cover-stack {
