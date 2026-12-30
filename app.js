@@ -52,7 +52,7 @@
   };
 
   const state = {
-    mode: "books", // "books" | "series"
+    mode: "all", // "all" | "books" | "series"
     query: "",
     reviewer: "all",
     rating: "all",
@@ -68,10 +68,9 @@
   };
 
   // DOM refs
+  const tabAllBtn = document.getElementById("tabAllBtn");
   const tabBooksBtn = document.getElementById("tabBooksBtn");
   const tabSeriesBtn = document.getElementById("tabSeriesBtn");
-  const tabBooksCount = document.getElementById("tabBooksCount");
-  const tabSeriesCount = document.getElementById("tabSeriesCount");
   const bookFiltersGrid = document.getElementById("bookFiltersGrid");
   const seriesFiltersGrid = document.getElementById("seriesFiltersGrid");
 
@@ -158,7 +157,8 @@
     if (state.updates !== "all") params.set("updates", state.updates);
     if (state.sort !== "author") params.set("sort", state.sort);
     const qs = params.toString();
-    return qs ? `#/books?${qs}` : "#/books";
+    const baseHash = state.mode === "all" ? "#/all" : "#/books";
+    return qs ? `${baseHash}?${qs}` : baseHash;
   }
 
   function syncUrl(push = false) {
@@ -178,7 +178,7 @@
     try {
       const raw = (window.location.hash || "").replace(/^#/, "");
       const [pathPart, queryPart = ""] = raw.split("?");
-      const path = (pathPart || "/books").replace(/\/+$/, "") || "/books";
+      const path = (pathPart || "/all").replace(/\/+$/, "") || "/all";
       const params = new URLSearchParams(queryPart);
 
       clearTimeout(isbnDebounceTimer);
@@ -249,8 +249,8 @@
         return;
       }
 
-      // Default: #/books
-      state.mode = "books";
+      // Default: #/all or #/books
+      state.mode = path === "/books" ? "books" : "all";
       state.query = params.get("q") || "";
       state.reviewer = params.get("reviewer") || "all";
       state.rating = params.get("rating") || "all";
@@ -274,8 +274,6 @@
     }
   }
 
-  tabBooksCount.textContent = `(${books.length.toLocaleString()})`;
-  tabSeriesCount.textContent = `(${seriesList.length.toLocaleString()})`;
   const resultsCount = document.getElementById("resultsCount");
   const resetFiltersBtn = document.getElementById("resetFiltersBtn");
   const emptyResetBtn = document.getElementById("emptyResetBtn");
@@ -1236,16 +1234,20 @@
   }
 
   function syncModeUI() {
+    const isAll = state.mode === "all";
+    const isBooks = state.mode === "books";
     const isSeries = state.mode === "series";
-    tabBooksBtn.setAttribute("aria-selected", String(!isSeries));
-    tabBooksBtn.setAttribute("tabindex", isSeries ? "-1" : "0");
+    tabAllBtn.setAttribute("aria-selected", String(isAll));
+    tabAllBtn.setAttribute("tabindex", isAll ? "0" : "-1");
+    tabBooksBtn.setAttribute("aria-selected", String(isBooks));
+    tabBooksBtn.setAttribute("tabindex", isBooks ? "0" : "-1");
     tabSeriesBtn.setAttribute("aria-selected", String(isSeries));
     tabSeriesBtn.setAttribute("tabindex", isSeries ? "0" : "-1");
     bookFiltersGrid.hidden = isSeries;
     seriesFiltersGrid.hidden = !isSeries;
     searchInput.placeholder = isSeries
       ? "Search series by name, author, or comment note… (press /)"
-      : "Search by title, author, series, or comment note… (press /)";
+      : "Search by title, author, series, note, or ISBN… (press /)";
 
     if (!isSeries && seriesReturnContext) {
       seriesBackBar.hidden = false;
@@ -1267,9 +1269,10 @@
   }
 
   function updateResultsCount(filteredCount) {
+    const isAll = state.mode === "all";
     const isSeries = state.mode === "series";
-    const noun = isSeries ? "series" : "books";
-    const total = isSeries ? seriesList.length : books.length;
+    const noun = isAll ? "items" : isSeries ? "series" : "books";
+    const total = isAll ? books.length + seriesList.length : isSeries ? seriesList.length : books.length;
     const shown = Math.min(visibleCount, filteredCount);
     if (filteredCount === 0) {
       resultsCount.textContent = `0 of ${total.toLocaleString()} ${noun}`;
@@ -1282,6 +1285,29 @@
     }
   }
 
+  function getFilteredAll() {
+    const q = state.query.trim().toLowerCase();
+    const matchedBooks = getFilteredBooks().map((data) => ({ kind: "book", data }));
+    const includeSeries = state.reviewer !== "Bnos Malka Academy" && state.rating === "all" && state.updates === "all";
+    const matchedSeries = includeSeries
+      ? seriesList
+          .filter((item) => {
+            if (!matchesGrade(item.grade, state.grade)) return false;
+            if (state.teen === "teen" && !item.teen) return false;
+            if (state.teen === "non-teen" && item.teen) return false;
+            if (q) {
+              const hay = `${item.series} ${item.author} ${item.grade} ${item.comments}`.toLowerCase();
+              return q.split(/\s+/).every((t) => hay.includes(t));
+            }
+            return true;
+          })
+          .sort((a, b) => a.series.localeCompare(b.series))
+          .map((data) => ({ kind: "series", data }))
+      : [];
+    // Show matching Series first when searching/browsing All, then Books
+    return [...matchedSeries, ...matchedBooks];
+  }
+
   function render() {
     // Cancel pending metadata lookups for cards that are about to be replaced
     metaQueue.length = 0;
@@ -1289,8 +1315,9 @@
     syncUrl(false);
 
     visibleCount = PAGE_SIZE;
+    const isAll = state.mode === "all";
     const isSeries = state.mode === "series";
-    lastFiltered = isSeries ? getFilteredSeries() : getFilteredBooks();
+    lastFiltered = isAll ? getFilteredAll() : isSeries ? getFilteredSeries() : getFilteredBooks();
     const filteredCount = lastFiltered.length;
 
     clearSearchBtn.hidden = state.query.length === 0;
@@ -1298,12 +1325,6 @@
     syncUpdatesVisibility();
     renderActiveFilterChips();
     updateResultsCount(filteredCount);
-
-    // Live tab counts reflecting current search / filters
-    const liveBookCount = isSeries ? getFilteredBooks().length : filteredCount;
-    const liveSeriesCount = isSeries ? filteredCount : getFilteredSeries().length;
-    tabBooksCount.textContent = `(${liveBookCount.toLocaleString()})`;
-    tabSeriesCount.textContent = `(${liveSeriesCount.toLocaleString()})`;
 
     if (filteredCount === 0) {
       resultsList.innerHTML = "";
@@ -1315,18 +1336,29 @@
     emptyState.hidden = true;
 
     const fragment = document.createDocumentFragment();
-    const pendingEnrich = [];
+    const pendingBooks = [];
+    const pendingSeries = [];
     const slice = lastFiltered.slice(0, visibleCount);
 
-    slice.forEach((item) => {
-      if (isSeries) {
-        const card = buildSeriesCard(item);
+    slice.forEach((entry) => {
+      if (isAll) {
+        if (entry.kind === "series") {
+          const card = buildSeriesCard(entry.data);
+          fragment.appendChild(card);
+          pendingSeries.push({ card, item: entry.data });
+        } else {
+          const card = buildBookCard(entry.data);
+          fragment.appendChild(card);
+          pendingBooks.push({ card, book: entry.data });
+        }
+      } else if (isSeries) {
+        const card = buildSeriesCard(entry);
         fragment.appendChild(card);
-        pendingEnrich.push({ card, item });
+        pendingSeries.push({ card, item: entry });
       } else {
-        const card = buildBookCard(item);
+        const card = buildBookCard(entry);
         fragment.appendChild(card);
-        pendingEnrich.push({ card, book: item });
+        pendingBooks.push({ card, book: entry });
       }
     });
 
@@ -1334,16 +1366,14 @@
     resultsList.appendChild(fragment);
     updateLoadMore(filteredCount);
 
-    if (isSeries) {
-      pendingEnrich.forEach(({ card, item }) => enrichSeriesCard(card, item));
-    } else {
-      pendingEnrich.forEach(({ card, book }) => enrichCardWithOpenLibrary(card, book));
-    }
+    pendingSeries.forEach(({ card, item }) => enrichSeriesCard(card, item));
+    pendingBooks.forEach(({ card, book }) => enrichCardWithOpenLibrary(card, book));
   }
 
   function loadMore() {
     const prev = visibleCount;
     visibleCount += PAGE_SIZE;
+    const isAll = state.mode === "all";
     const isSeries = state.mode === "series";
     const slice = lastFiltered.slice(prev, visibleCount);
     if (slice.length === 0) {
@@ -1352,17 +1382,28 @@
     }
 
     const fragment = document.createDocumentFragment();
-    const pendingEnrich = [];
+    const pendingBooks = [];
+    const pendingSeries = [];
 
-    slice.forEach((item) => {
-      if (isSeries) {
-        const card = buildSeriesCard(item);
+    slice.forEach((entry) => {
+      if (isAll) {
+        if (entry.kind === "series") {
+          const card = buildSeriesCard(entry.data);
+          fragment.appendChild(card);
+          pendingSeries.push({ card, item: entry.data });
+        } else {
+          const card = buildBookCard(entry.data);
+          fragment.appendChild(card);
+          pendingBooks.push({ card, book: entry.data });
+        }
+      } else if (isSeries) {
+        const card = buildSeriesCard(entry);
         fragment.appendChild(card);
-        pendingEnrich.push({ card, item });
+        pendingSeries.push({ card, item: entry });
       } else {
-        const card = buildBookCard(item);
+        const card = buildBookCard(entry);
         fragment.appendChild(card);
-        pendingEnrich.push({ card, book: item });
+        pendingBooks.push({ card, book: entry });
       }
     });
 
@@ -1370,11 +1411,8 @@
     updateResultsCount(lastFiltered.length);
     updateLoadMore(lastFiltered.length);
 
-    if (isSeries) {
-      pendingEnrich.forEach(({ card, item }) => enrichSeriesCard(card, item));
-    } else {
-      pendingEnrich.forEach(({ card, book }) => enrichCardWithOpenLibrary(card, book));
-    }
+    pendingSeries.forEach(({ card, item }) => enrichSeriesCard(card, item));
+    pendingBooks.forEach(({ card, book }) => enrichCardWithOpenLibrary(card, book));
   }
 
   function resetAllFilters() {
@@ -1434,6 +1472,15 @@
     }
   });
 
+  tabAllBtn.addEventListener("click", () => {
+    if (state.mode === "all") return;
+    seriesReturnContext = null;
+    state.mode = "all";
+    syncModeUI();
+    render();
+    syncUrl(true);
+  });
+
   tabBooksBtn.addEventListener("click", () => {
     if (state.mode === "books") return;
     state.mode = "books";
@@ -1451,16 +1498,19 @@
     syncUrl(true);
   });
 
-  // Keyboard navigation for Books / Series tablist (ArrowLeft / ArrowRight / Home / End)
-  [tabBooksBtn, tabSeriesBtn].forEach((tab) => {
+  // Keyboard navigation for All / Books / Series tablist (ArrowLeft / ArrowRight / Home / End)
+  const tabButtons = [tabAllBtn, tabBooksBtn, tabSeriesBtn];
+  tabButtons.forEach((tab, idx) => {
     tab.addEventListener("keydown", (e) => {
       if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Home" || e.key === "End") {
         e.preventDefault();
-        const goSeries =
-          e.key === "End" ? true : e.key === "Home" ? false : tab === tabBooksBtn;
-        const targetBtn = goSeries ? tabSeriesBtn : tabBooksBtn;
-        targetBtn.focus();
-        targetBtn.click();
+        let nextIdx = idx;
+        if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabButtons.length;
+        else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+        else if (e.key === "Home") nextIdx = 0;
+        else if (e.key === "End") nextIdx = tabButtons.length - 1;
+        tabButtons[nextIdx].focus();
+        tabButtons[nextIdx].click();
       }
     });
   });

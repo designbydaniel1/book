@@ -12,7 +12,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=8" />
+    <link rel="stylesheet" href="styles.css?v=9" />
   </head>
   <body>
     <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -87,7 +87,7 @@
         <div class="tabs-row">
           <div class="view-tabs" role="tablist" aria-label="Browse mode">
             <button
-              id="tabBooksBtn"
+              id="tabAllBtn"
               class="view-tab"
               type="button"
               role="tab"
@@ -95,7 +95,18 @@
               aria-controls="resultsList"
               tabindex="0"
             >
-              Books <span id="tabBooksCount" class="tab-count"></span>
+              All
+            </button>
+            <button
+              id="tabBooksBtn"
+              class="view-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="resultsList"
+              tabindex="-1"
+            >
+              Books
             </button>
             <button
               id="tabSeriesBtn"
@@ -106,7 +117,7 @@
               aria-controls="resultsList"
               tabindex="-1"
             >
-              Series <span id="tabSeriesCount" class="tab-count"></span>
+              Series
             </button>
           </div>
           <div class="tabs-row-actions">
@@ -423,6 +434,6 @@
     <script src="books-data.js"></script>
     <script src="kosherbooks-data.js"></script>
     <script src="series-data.js"></script>
-    <script src="app.js?v=7"></script>
+    <script src="app.js?v=8"></script>
   </body>
 </html>

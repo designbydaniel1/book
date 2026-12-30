@@ -575,10 +575,15 @@ mark.search-hl {
 }
 
 .view-tab[aria-selected="true"] {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: #0062e4;
+  color: #ffffff;
   border-color: transparent;
-  box-shadow: none;
+  box-shadow: 0 1px 3px rgba(0, 98, 228, 0.30);
+}
+
+.view-tab[aria-selected="true"]:hover {
+  background: #0054c4;
+  color: #ffffff;
 }
 
 .tab-count {
