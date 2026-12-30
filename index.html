@@ -3,15 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Secular Book List — Book Finder</title>
+    <title>Kosher Books — Book Finder</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="site-header">
       <div class="container header-inner">
         <div>
-          <p class="eyebrow">Parent Reference View · Bnos Malka Academy &amp; KosherBooks.org</p>
-          <h1>Secular Book List</h1>
+          <h1>Kosher Books</h1>
           <p class="subtitle">
             Search titles, authors, series, and parent review notes by reviewer, rating, and grade level.
           </p>
@@ -19,16 +18,13 @@
         <div class="header-actions">
           <button
             id="themeToggleBtn"
-            class="guide-btn theme-btn"
+            class="icon-btn theme-btn"
             type="button"
+            title="Toggle light/dark mode"
             aria-label="Toggle dark mode"
             aria-pressed="false"
           >
             <span class="theme-icon" aria-hidden="true">🌙</span>
-            <span class="theme-label">Dark</span>
-          </button>
-          <button id="openGuideBtn" class="guide-btn" type="button">
-            Rating Guide &amp; Criteria
           </button>
         </div>
       </div>
@@ -37,27 +33,6 @@
     <main class="container main-content">
       <!-- Search & Filter Panel -->
       <section class="controls-card" aria-label="Search and filters">
-        <div class="view-tabs" role="tablist" aria-label="Browse mode">
-          <button
-            id="tabBooksBtn"
-            class="view-tab"
-            type="button"
-            role="tab"
-            aria-selected="true"
-          >
-            Books <span id="tabBooksCount" class="tab-count"></span>
-          </button>
-          <button
-            id="tabSeriesBtn"
-            class="view-tab"
-            type="button"
-            role="tab"
-            aria-selected="false"
-          >
-            Series <span id="tabSeriesCount" class="tab-count"></span>
-          </button>
-        </div>
-
         <div class="search-row">
           <label for="searchInput" class="sr-only">Search books or ISBN</label>
           <span class="search-icon" aria-hidden="true">⌕</span>
@@ -79,6 +54,32 @@
           </button>
           <button id="clearSearchBtn" class="clear-btn" type="button" hidden>
             Clear
+          </button>
+        </div>
+
+        <div class="tabs-row">
+          <div class="view-tabs" role="tablist" aria-label="Browse mode">
+            <button
+              id="tabBooksBtn"
+              class="view-tab"
+              type="button"
+              role="tab"
+              aria-selected="true"
+            >
+              Books <span id="tabBooksCount" class="tab-count"></span>
+            </button>
+            <button
+              id="tabSeriesBtn"
+              class="view-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+            >
+              Series <span id="tabSeriesCount" class="tab-count"></span>
+            </button>
+          </div>
+          <button id="openGuideBtn" class="guide-link" type="button">
+            Rating Guide &amp; Evaluation Criteria
           </button>
         </div>
 

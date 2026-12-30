@@ -283,7 +283,6 @@
   const closeGuideBtn = document.getElementById("closeGuideBtn");
   const themeToggleBtn = document.getElementById("themeToggleBtn");
   const themeIcon = themeToggleBtn.querySelector(".theme-icon");
-  const themeLabel = themeToggleBtn.querySelector(".theme-label");
 
   // Theme handling (light / dark, persisted in localStorage)
   const THEME_KEY = "book-finder-theme";
@@ -292,8 +291,8 @@
     document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
     themeToggleBtn.setAttribute("aria-pressed", String(isDark));
     themeToggleBtn.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+    themeToggleBtn.setAttribute("title", isDark ? "Switch to light mode" : "Switch to dark mode");
     themeIcon.textContent = isDark ? "☀️" : "🌙";
-    themeLabel.textContent = isDark ? "Light" : "Dark";
   }
 
   function getInitialTheme() {
