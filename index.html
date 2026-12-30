@@ -12,7 +12,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=11" />
+    <link rel="stylesheet" href="styles.css?v=13" />
   </head>
   <body>
     <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -153,17 +153,23 @@
           </div>
 
           <div class="filter-group">
-            <label class="filter-label" for="ratingSelect">Rating</label>
-            <select id="ratingSelect">
-              <option value="all">All ratings</option>
-              <option value="OK">OK — Acceptable</option>
-              <option value="OK?">OK? — Read comments</option>
-              <option value="OK??">OK?? — Questionable</option>
-              <option value="N?">N? — Significantly problematic</option>
-              <option value="N">N — Not acceptable</option>
-              <option value="C">C — Classic</option>
-              <option value="unrated">Unrated</option>
-            </select>
+            <span class="filter-label" id="ratingFilterLabel">Rating</span>
+            <div id="ratingMultiSelect" class="multi-select">
+              <button
+                id="ratingToggleBtn"
+                class="multi-select-btn"
+                type="button"
+                aria-expanded="false"
+                aria-controls="ratingMenu"
+                aria-labelledby="ratingFilterLabel ratingToggleText"
+              >
+                <span id="ratingToggleText" class="multi-select-text">All ratings</span>
+                <svg viewBox="0 0 24 24" class="icon icon-sm multi-select-chevron" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <div id="ratingMenu" class="multi-select-menu" role="group" aria-labelledby="ratingFilterLabel" hidden></div>
+            </div>
           </div>
 
           <div class="filter-group">
@@ -196,6 +202,13 @@
             </select>
           </div>
 
+          <div class="filter-group">
+            <label class="filter-label" for="categorySelect">Category</label>
+            <select id="categorySelect">
+              <option value="all">All categories</option>
+            </select>
+          </div>
+
           <div id="updatesFilterGroup" class="filter-group" hidden>
             <label class="filter-label" for="updatesSelect">2015 Updates</label>
             <select id="updatesSelect">
@@ -209,9 +222,9 @@
           <div class="filter-group">
             <label class="filter-label" for="sortSelect">Sort by</label>
             <select id="sortSelect">
+              <option value="rating">Rating (OK → N)</option>
               <option value="author">Author (A–Z)</option>
               <option value="title">Title (A–Z)</option>
-              <option value="rating">Rating (OK → N)</option>
             </select>
           </div>
         </div>
@@ -281,6 +294,9 @@
 
       <!-- ISBN Lookup Banner -->
       <section id="isbnBanner" class="isbn-banner" aria-live="polite" hidden></section>
+
+      <!-- Category Scan Status Bar -->
+      <div id="categoryStatusBar" class="category-status-bar" aria-live="polite" hidden></div>
 
       <!-- Series Back Navigation Banner -->
       <div id="seriesBackBar" class="series-back-bar" hidden>
@@ -434,6 +450,6 @@
     <script src="books-data.js"></script>
     <script src="kosherbooks-data.js"></script>
     <script src="series-data.js"></script>
-    <script src="app.js?v=8"></script>
+    <script src="app.js?v=10"></script>
   </body>
 </html>

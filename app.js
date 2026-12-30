@@ -55,11 +55,12 @@
     mode: "all", // "all" | "books" | "series"
     query: "",
     reviewer: "all",
-    rating: "all",
+    ratings: [],
     grade: "any",
     teen: "all",
+    category: "all",
     updates: "all",
-    sort: "author",
+    sort: "rating",
     seriesSequential: "all",
     seriesStatus: "all",
     seriesGrade: "any",
@@ -77,9 +78,13 @@
   const searchInput = document.getElementById("searchInput");
   const clearSearchBtn = document.getElementById("clearSearchBtn");
   const reviewerSelect = document.getElementById("reviewerSelect");
-  const ratingSelect = document.getElementById("ratingSelect");
+  const ratingMultiSelect = document.getElementById("ratingMultiSelect");
+  const ratingToggleBtn = document.getElementById("ratingToggleBtn");
+  const ratingToggleText = document.getElementById("ratingToggleText");
+  const ratingMenu = document.getElementById("ratingMenu");
   const gradeSelect = document.getElementById("gradeSelect");
   const teenSelect = document.getElementById("teenSelect");
+  const categorySelect = document.getElementById("categorySelect");
   const updatesSelect = document.getElementById("updatesSelect");
   const updatesFilterGroup = document.getElementById("updatesFilterGroup");
   const sortSelect = document.getElementById("sortSelect");
@@ -100,6 +105,7 @@
   const seriesBackLabel = document.getElementById("seriesBackLabel");
 
   const isbnBanner = document.getElementById("isbnBanner");
+  const categoryStatusBar = document.getElementById("categoryStatusBar");
   const scanBtn = document.getElementById("scanBtn");
   const scannerModal = document.getElementById("scannerModal");
   const closeScannerBtn = document.getElementById("closeScannerBtn");
@@ -140,22 +146,24 @@
     if (seriesReturnContext && seriesReturnContext.seriesName) {
       const slug = slugifySeries(seriesReturnContext.seriesName);
       if (state.reviewer !== "all") params.set("reviewer", state.reviewer);
-      if (state.rating !== "all") params.set("rating", state.rating);
+      if (state.ratings.length > 0) params.set("rating", state.ratings.join(","));
       if (state.grade !== "any") params.set("grade", state.grade);
       if (state.teen !== "all") params.set("teen", state.teen);
+      if (state.category !== "all") params.set("category", state.category);
       if (state.updates !== "all") params.set("updates", state.updates);
-      if (state.sort !== "author") params.set("sort", state.sort);
+      if (state.sort !== "rating") params.set("sort", state.sort);
       const qs = params.toString();
       return qs ? `#/series/${slug}/books?${qs}` : `#/series/${slug}/books`;
     }
 
     if (state.query.trim()) params.set("q", state.query.trim());
     if (state.reviewer !== "all") params.set("reviewer", state.reviewer);
-    if (state.rating !== "all") params.set("rating", state.rating);
+    if (state.ratings.length > 0) params.set("rating", state.ratings.join(","));
     if (state.grade !== "any") params.set("grade", state.grade);
     if (state.teen !== "all") params.set("teen", state.teen);
+    if (state.category !== "all") params.set("category", state.category);
     if (state.updates !== "all") params.set("updates", state.updates);
-    if (state.sort !== "author") params.set("sort", state.sort);
+    if (state.sort !== "rating") params.set("sort", state.sort);
     const qs = params.toString();
     const baseHash = state.mode === "all" ? "#/all" : "#/books";
     return qs ? `${baseHash}?${qs}` : baseHash;
@@ -208,19 +216,21 @@
         state.mode = "books";
         state.query = seriesName;
         state.reviewer = params.get("reviewer") || "all";
-        state.rating = params.get("rating") || "all";
+        state.ratings = parseRatingsParam(params.get("rating"));
         state.grade = params.get("grade") || "any";
         state.teen = params.get("teen") || "all";
+        state.category = params.get("category") || "all";
         state.updates = params.get("updates") || "all";
-        state.sort = params.get("sort") || "author";
+        state.sort = params.get("sort") || "rating";
         seriesReturnContext = { query: "", scrollY: 0, seriesName };
 
         searchInput.value = seriesName;
         reviewerSelect.value = state.reviewer;
         syncRatingOptions();
-        ratingSelect.value = state.rating;
         gradeSelect.value = state.grade;
         teenSelect.value = state.teen;
+        syncCategoryOptions();
+        categorySelect.value = state.category;
         updatesSelect.value = state.updates;
         sortSelect.value = state.sort;
         syncModeUI();
@@ -253,18 +263,20 @@
       state.mode = path === "/books" ? "books" : "all";
       state.query = params.get("q") || "";
       state.reviewer = params.get("reviewer") || "all";
-      state.rating = params.get("rating") || "all";
+      state.ratings = parseRatingsParam(params.get("rating"));
       state.grade = params.get("grade") || "any";
       state.teen = params.get("teen") || "all";
+      state.category = params.get("category") || "all";
       state.updates = params.get("updates") || "all";
-      state.sort = params.get("sort") || "author";
+      state.sort = params.get("sort") || "rating";
 
       searchInput.value = state.query;
       reviewerSelect.value = state.reviewer;
       syncRatingOptions();
-      ratingSelect.value = state.rating;
       gradeSelect.value = state.grade;
       teenSelect.value = state.teen;
+      syncCategoryOptions();
+      categorySelect.value = state.category;
       updatesSelect.value = state.updates;
       sortSelect.value = state.sort;
       syncModeUI();
@@ -392,9 +404,10 @@
     return (
       state.query.trim().length > 0 ||
       state.reviewer !== "all" ||
-      state.rating !== "all" ||
+      state.ratings.length > 0 ||
       state.grade !== "any" ||
       state.teen !== "all" ||
+      state.category !== "all" ||
       state.updates !== "all"
     );
   }
@@ -440,10 +453,13 @@
         return false;
       }
 
-      if (state.rating === "unrated") {
-        if ((book.rating || "").trim()) return false;
-      } else if (state.rating !== "all" && book.rating !== state.rating) {
-        return false;
+      if (state.ratings.length > 0) {
+        const val = (book.rating || "").trim();
+        const isUnrated = !val;
+        const matched = isUnrated
+          ? state.ratings.includes("unrated")
+          : state.ratings.includes(val);
+        if (!matched) return false;
       }
 
       if (!matchesGrade(book.grade, state.grade)) {
@@ -453,13 +469,19 @@
       if (state.teen === "teen" && !book.teen) return false;
       if (state.teen === "non-teen" && book.teen) return false;
 
+      if (state.category !== "all") {
+        const cats = getBookCategories(book);
+        if (!cats.includes(state.category)) return false;
+      }
+
       if (state.updates === "any2015" && !book.newChg2015) return false;
       if (state.updates === "new" && book.newChg2015 !== "new") return false;
       if (state.updates === "chg" && book.newChg2015 !== "chg") return false;
 
       if (q) {
         const effectiveQ = activeIsbn && activeIsbnQueryTitle ? activeIsbnQueryTitle.toLowerCase() : q;
-        const haystack = `${book.title} ${book.author} ${book.series || ""} ${book.comments} ${book.grade} ${getReviewer(book)} ${book.ratingRaw || ""}`.toLowerCase();
+        const catLabels = getBookCategories(book).map(getCategoryLabel).join(" ");
+        const haystack = `${book.title} ${book.author} ${book.series || ""} ${book.comments} ${book.grade} ${getReviewer(book)} ${book.ratingRaw || ""} ${catLabels}`.toLowerCase();
         return effectiveQ.split(/\s+/).every((term) => haystack.includes(term));
       }
 
@@ -568,14 +590,18 @@
           }
         });
       }
-      if (state.rating !== "all") {
-        const opt = ratingSelect.options[ratingSelect.selectedIndex];
-        chips.push({
-          label: opt ? opt.text : state.rating,
-          clear: () => {
-            state.rating = "all";
-            ratingSelect.value = "all";
-          }
+      if (state.ratings.length > 0) {
+        const opts = RATING_OPTIONS[state.reviewer] || RATING_OPTIONS.all;
+        state.ratings.forEach((val) => {
+          const opt = opts.find((o) => o.value === val);
+          const label = opt ? opt.label : val;
+          chips.push({
+            label,
+            clear: () => {
+              state.ratings = state.ratings.filter((r) => r !== val);
+              syncRatingOptions();
+            }
+          });
         });
       }
       if (state.grade !== "any") {
@@ -594,6 +620,15 @@
           clear: () => {
             state.teen = "all";
             teenSelect.value = "all";
+          }
+        });
+      }
+      if (state.category !== "all") {
+        chips.push({
+          label: `Category: ${getCategoryLabel(state.category)}`,
+          clear: () => {
+            state.category = "all";
+            categorySelect.value = "all";
           }
         });
       }
@@ -638,12 +673,172 @@
   }
 
   // ---- Book Enrichment: Open Library (primary) + Google Books (fallback cover + link) ----
-  const META_CACHE_KEY = "book-finder-meta-cache-v3";
+  const META_CACHE_KEY = "book-finder-meta-cache-v4";
   const META_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const metaInFlight = new Set();
   const metaQueue = [];
   let metaActive = 0;
   const META_CONCURRENCY = 3;
+  let isScanningCategories = false;
+  let categoryScanRemaining = 0;
+  let categoryScanTotal = 0;
+
+  const CATEGORY_DEFS = [
+    { slug: "science-fiction", label: "Science Fiction", re: /\b(science[\s-]fiction|sci[\s-]fi|dystopi\w*|space opera|time travel|aliens?|robots?|cyberpunk)\b/i },
+    { slug: "fantasy", label: "Fantasy & Magic", re: /\b(fantasy|magic|magical|wizards?|dragons?|fairies|fairy tales?|mytholog\w*|supernatural|sorcery)\b/i },
+    { slug: "mystery", label: "Mystery & Detective", re: /\b(myster(y|ies)|detectives?|crime|espionage|spies|spy|thrillers?|suspense|whodunit)\b/i },
+    { slug: "adventure", label: "Adventure & Action", re: /\b(adventure|action|survival|pirates?|quests?|explorers?|exploration)\b/i },
+    { slug: "historical-fiction", label: "Historical Fiction", re: /\bhistorical fiction\b/i },
+    { slug: "biography", label: "Biography", re: /\b(biograph\w*|autobiograph\w*|memoirs?)\b/i },
+    { slug: "history", label: "History", re: /\b(history|historical|world war|civil war|holocaust|ancient|colonial)\b/i },
+    { slug: "science-nature", label: "Science & Nature", re: /\b(science(?!\s*fiction)|nature|astronomy|space(?!\s*opera)|dinosaurs?|technology|inventions?|physics|chemistry|biology|ecology|weather)\b/i },
+    { slug: "humor", label: "Humor", re: /\b(humor|humorous|comedy|funny|jokes?|satire)\b/i },
+    { slug: "horror", label: "Horror & Scary", re: /\b(horror|scary|ghosts?|vampires?|monsters?|haunted)\b/i },
+    { slug: "classics", label: "Classics", re: /\bclassics?\b/i },
+    { slug: "graphic-novels", label: "Graphic Novels & Comics", re: /\b(graphic novels?|comics?|comic books?|manga)\b/i },
+    { slug: "animals", label: "Animals", re: /\b(animals?|dogs?|cats?|horses?|pets?|wildlife)\b/i },
+    { slug: "sports", label: "Sports", re: /\b(sports?|baseball|basketball|soccer|football|hockey|tennis|olympics?)\b/i },
+    { slug: "poetry", label: "Poetry", re: /\b(poetry|poems?|verse|nursery rhymes?)\b/i },
+    { slug: "nonfiction", label: "Nonfiction", re: /\b(non[\s-]?fiction|juvenile nonfiction)\b/i }
+  ];
+
+  const CATEGORY_LABELS = new Map(CATEGORY_DEFS.map((c) => [c.slug, c.label]));
+
+  function getCategoryLabel(slug) {
+    return CATEGORY_LABELS.get(slug) || slug;
+  }
+
+  function extractCategories(olSubjects, gbCategories) {
+    const tokens = [];
+    const pushRaw = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((entry) => {
+        const s = String(entry || "").trim();
+        if (!s || /^nyt:|^reading level|^accessible book|^protected daisy|^in library/i.test(s)) return;
+        s.split("/").forEach((part) => {
+          const clean = part.trim();
+          if (clean) tokens.push(clean);
+        });
+      });
+    };
+    pushRaw(olSubjects);
+    pushRaw(gbCategories);
+
+    const matched = [];
+    const seen = new Set();
+    for (const def of CATEGORY_DEFS) {
+      if (tokens.some((tok) => def.re.test(tok))) {
+        if (!seen.has(def.slug)) {
+          seen.add(def.slug);
+          matched.push(def.slug);
+        }
+      }
+    }
+    return matched;
+  }
+
+  function getBookCategories(book) {
+    const cached = metaCache[bookKey(book)];
+    if (!cached || !cached.data || !Array.isArray(cached.data.categories)) return [];
+    return cached.data.categories;
+  }
+
+  function getCategoryCounts() {
+    const counts = new Map();
+    let scannedCount = 0;
+    books.forEach((b) => {
+      const cached = metaCache[bookKey(b)];
+      if (cached && Date.now() - cached.ts < META_CACHE_TTL_MS) {
+        scannedCount++;
+        const cats = cached.data && Array.isArray(cached.data.categories) ? cached.data.categories : [];
+        cats.forEach((slug) => {
+          counts.set(slug, (counts.get(slug) || 0) + 1);
+        });
+      }
+    });
+    return { counts, scannedCount };
+  }
+
+  function syncCategoryOptions() {
+    if (!categorySelect) return;
+    const { counts } = getCategoryCounts();
+    const prev = state.category || "all";
+    const opts = [`<option value="all">All categories</option>`];
+    CATEGORY_DEFS.forEach((def) => {
+      const n = counts.get(def.slug) || 0;
+      const label = n > 0 ? `${def.label} (${n})` : def.label;
+      opts.push(`<option value="${escapeHtml(def.slug)}">${escapeHtml(label)}</option>`);
+    });
+    categorySelect.innerHTML = opts.join("");
+    const valid = prev === "all" || CATEGORY_LABELS.has(prev);
+    state.category = valid ? prev : "all";
+    categorySelect.value = state.category;
+  }
+
+  function renderCategoryStatusBar() {
+    if (!categoryStatusBar) return;
+    if (state.mode === "series" || state.category === "all") {
+      categoryStatusBar.hidden = true;
+      categoryStatusBar.innerHTML = "";
+      return;
+    }
+
+    const { counts, scannedCount } = getCategoryCounts();
+    const matchCount = counts.get(state.category) || 0;
+    const remaining = Math.max(0, books.length - scannedCount);
+    const label = getCategoryLabel(state.category);
+
+    let textHtml = `Showing cached <strong>${escapeHtml(label)}</strong> matches from <strong>${scannedCount.toLocaleString()}</strong> of ${books.length.toLocaleString()} books checked via Open Library / Google Books (${matchCount} found).`;
+    if (isScanningCategories) {
+      const done = Math.max(0, categoryScanTotal - categoryScanRemaining);
+      textHtml = `Scanning Open Library &amp; Google Books for categories… <strong>${done}/${categoryScanTotal}</strong> checked (${matchCount} ${escapeHtml(label)} found so far).`;
+    } else if (remaining === 0) {
+      textHtml = `All ${books.length.toLocaleString()} books have been checked for <strong>${escapeHtml(label)}</strong> (${matchCount} found).`;
+    }
+
+    const btnHtml =
+      remaining > 0
+        ? `<button type="button" id="scanMoreCategoriesBtn" class="category-scan-btn" ${isScanningCategories ? "disabled" : ""}>${
+            isScanningCategories ? "Scanning…" : `Scan next ${Math.min(40, remaining)} books`
+          }</button>`
+        : "";
+
+    categoryStatusBar.hidden = false;
+    categoryStatusBar.innerHTML = `<span>${textHtml}</span>${btnHtml}`;
+
+    const scanMoreBtn = document.getElementById("scanMoreCategoriesBtn");
+    if (scanMoreBtn) {
+      scanMoreBtn.addEventListener("click", () => scanMoreCategories(40));
+    }
+  }
+
+  function scanMoreCategories(batchSize = 40) {
+    if (isScanningCategories) return;
+    const targets = [];
+    for (let i = 0; i < books.length && targets.length < batchSize; i++) {
+      const b = books[i];
+      const key = bookKey(b);
+      const cached = metaCache[key];
+      if (cached && Date.now() - cached.ts < META_CACHE_TTL_MS) continue;
+      if (metaInFlight.has(key)) continue;
+      targets.push({ book: b, key });
+    }
+    if (targets.length === 0) {
+      renderCategoryStatusBar();
+      return;
+    }
+
+    isScanningCategories = true;
+    categoryScanTotal = targets.length;
+    categoryScanRemaining = targets.length;
+    renderCategoryStatusBar();
+
+    targets.forEach(({ book, key }) => {
+      metaInFlight.add(key);
+      metaQueue.push({ book, card: null, key, isCategoryScan: true });
+    });
+    pumpMetaQueue();
+  }
 
   function loadMetaCache() {
     try {
@@ -778,6 +973,31 @@
       }
       metaEl.innerHTML = parts.join(`<span class="book-ol-dot" aria-hidden="true">·</span>`);
     }
+
+    const catsEl = card.querySelector(".book-categories");
+    if (catsEl) {
+      const cats = data && Array.isArray(data.categories) ? data.categories.slice(0, 3) : [];
+      if (cats.length === 0) {
+        catsEl.innerHTML = "";
+      } else {
+        catsEl.innerHTML = "";
+        cats.forEach((slug) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "category-tag";
+          btn.textContent = getCategoryLabel(slug);
+          btn.title = `Filter by ${getCategoryLabel(slug)}`;
+          btn.addEventListener("click", () => {
+            state.category = slug;
+            syncCategoryOptions();
+            categorySelect.value = slug;
+            render();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+          catsEl.appendChild(btn);
+        });
+      }
+    }
   }
 
   async function fetchOpenLibrary(title, author) {
@@ -785,7 +1005,7 @@
       const params = new URLSearchParams({
         title,
         limit: "1",
-        fields: "key,title,first_publish_year,number_of_pages_median,cover_i,isbn"
+        fields: "key,title,first_publish_year,number_of_pages_median,cover_i,isbn,subject"
       });
       if (author) params.set("author", author);
 
@@ -806,7 +1026,8 @@
         coverUrl,
         year: doc.first_publish_year || null,
         pages: doc.number_of_pages_median || null,
-        url: doc.key ? `https://openlibrary.org${doc.key}` : null
+        url: doc.key ? `https://openlibrary.org${doc.key}` : null,
+        subjects: Array.isArray(doc.subject) ? doc.subject : []
       };
     } catch (_) {
       return null;
@@ -838,7 +1059,8 @@
         coverUrl: toHttps(rawThumb),
         year: yearMatch ? yearMatch[0] : null,
         pages: info.pageCount || null,
-        url: toHttps(info.infoLink || info.previewLink || null)
+        url: toHttps(info.infoLink || info.previewLink || null),
+        categories: Array.isArray(info.categories) ? info.categories : []
       };
     } catch (_) {
       return null;
@@ -865,7 +1087,8 @@
       year: (ol && ol.year) || (gb && gb.year) || null,
       pages: (ol && ol.pages) || (gb && gb.pages) || null,
       openLibraryUrl: ol && ol.url ? ol.url : null,
-      googleBooksUrl: gb && gb.url ? gb.url : null
+      googleBooksUrl: gb && gb.url ? gb.url : null,
+      categories: extractCategories(ol && ol.subjects, gb && gb.categories)
     };
   }
 
@@ -943,7 +1166,7 @@
 
   function pumpMetaQueue() {
     while (metaActive < META_CONCURRENCY && metaQueue.length > 0) {
-      const { book, card, key, slot } = metaQueue.shift();
+      const { book, card, key, slot, isCategoryScan } = metaQueue.shift();
       metaActive++;
       fetchBookMetadata(book)
         .then((data) => {
@@ -951,8 +1174,18 @@
           saveMetaCache(metaCache);
           if (slot) {
             applyCoverToSlot(slot, book.title, data);
-          } else {
+          } else if (card) {
             applyMetaToCard(card, book, data);
+          }
+          syncCategoryOptions();
+          if (
+            isCategoryScan &&
+            state.category !== "all" &&
+            data &&
+            Array.isArray(data.categories) &&
+            data.categories.includes(state.category)
+          ) {
+            render();
           }
         })
         .catch(() => {
@@ -961,6 +1194,15 @@
         .finally(() => {
           metaActive--;
           metaInFlight.delete(key);
+          if (isCategoryScan) {
+            categoryScanRemaining = Math.max(0, categoryScanRemaining - 1);
+            if (categoryScanRemaining === 0) {
+              isScanningCategories = false;
+            }
+          }
+          if (state.category !== "all") {
+            renderCategoryStatusBar();
+          }
           pumpMetaQueue();
         });
     }
@@ -1011,15 +1253,125 @@
     ]
   };
 
+  function parseRatingsParam(raw) {
+    if (!raw || raw === "all") return [];
+    const allowed = new Set(["OK", "OK?", "OK??", "N?", "N", "C", "unrated"]);
+    const seen = new Set();
+    const out = [];
+    String(raw)
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => allowed.has(s))
+      .forEach((s) => {
+        if (!seen.has(s)) {
+          seen.add(s);
+          out.push(s);
+        }
+      });
+    return out;
+  }
+
+  function setRatingMenuOpen(open) {
+    if (!ratingMenu || !ratingToggleBtn) return;
+    ratingMenu.hidden = !open;
+    ratingToggleBtn.setAttribute("aria-expanded", String(open));
+  }
+
+  function updateRatingToggleLabel() {
+    if (!ratingToggleText) return;
+    const options = (RATING_OPTIONS[state.reviewer] || RATING_OPTIONS.all).filter(
+      (opt) => opt.value !== "all"
+    );
+    if (state.ratings.length === 0) {
+      ratingToggleText.textContent = "All ratings";
+      return;
+    }
+    if (state.ratings.length === 1) {
+      const opt = options.find((o) => o.value === state.ratings[0]);
+      ratingToggleText.textContent = opt ? opt.label : state.ratings[0];
+      return;
+    }
+    ratingToggleText.textContent = `${state.ratings.length} ratings selected`;
+  }
+
   function syncRatingOptions() {
-    const options = RATING_OPTIONS[state.reviewer] || RATING_OPTIONS.all;
-    const prev = state.rating;
-    ratingSelect.innerHTML = options
-      .map((opt) => `<option value="${escapeHtml(opt.value)}">${escapeHtml(opt.label)}</option>`)
-      .join("");
-    const stillValid = options.some((opt) => opt.value === prev);
-    state.rating = stillValid ? prev : "all";
-    ratingSelect.value = state.rating;
+    const options = (RATING_OPTIONS[state.reviewer] || RATING_OPTIONS.all).filter(
+      (opt) => opt.value !== "all"
+    );
+    const validValues = new Set(options.map((opt) => opt.value));
+    state.ratings = state.ratings.filter((val) => validValues.has(val));
+
+    // Also update the "Rating (...)" sort option text to match the active reviewer's scale
+    const ratingSortOpt = sortSelect && sortSelect.querySelector('option[value="rating"]');
+    if (ratingSortOpt) {
+      if (state.reviewer === "KosherBooks.org") {
+        ratingSortOpt.textContent = "Rating (Acceptable → Not Acceptable)";
+      } else if (state.reviewer === "Bnos Malka Academy") {
+        ratingSortOpt.textContent = "Rating (OK → N)";
+      } else {
+        ratingSortOpt.textContent = "Rating (OK / Acceptable → N)";
+      }
+    }
+
+    updateRatingToggleLabel();
+    if (!ratingMenu) return;
+
+    const selectedSet = new Set(state.ratings);
+    ratingMenu.innerHTML = "";
+
+    const header = document.createElement("div");
+    header.className = "multi-select-header";
+    const statusSpan = document.createElement("span");
+    statusSpan.textContent =
+      state.ratings.length === 0
+        ? "Select one or more"
+        : `${state.ratings.length} selected`;
+    header.appendChild(statusSpan);
+
+    if (state.ratings.length > 0) {
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "multi-select-clear";
+      clearBtn.textContent = "Clear";
+      clearBtn.addEventListener("click", () => {
+        state.ratings = [];
+        syncRatingOptions();
+        render();
+      });
+      header.appendChild(clearBtn);
+    }
+    ratingMenu.appendChild(header);
+
+    options.forEach((opt) => {
+      const label = document.createElement("label");
+      label.className = "multi-select-option";
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = opt.value;
+      checkbox.checked = selectedSet.has(opt.value);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) {
+          if (!state.ratings.includes(opt.value)) {
+            state.ratings.push(opt.value);
+          }
+        } else {
+          state.ratings = state.ratings.filter((v) => v !== opt.value);
+        }
+        // Keep selection order aligned with the rating options order
+        const orderMap = new Map(options.map((o, idx) => [o.value, idx]));
+        state.ratings.sort((a, b) => (orderMap.get(a) ?? 99) - (orderMap.get(b) ?? 99));
+        syncRatingOptions();
+        render();
+      });
+
+      const textSpan = document.createElement("span");
+      textSpan.textContent = opt.label;
+
+      label.appendChild(checkbox);
+      label.appendChild(textSpan);
+      ratingMenu.appendChild(label);
+    });
   }
 
   function getRatingLabel(book) {
@@ -1086,6 +1438,7 @@
             <p class="book-author">${authorLine}</p>
             ${seriesLine}
             <p class="book-ol-meta" aria-live="polite"></p>
+            <div class="book-categories" aria-label="Book categories"></div>
           </div>
           <div class="book-meta">
             ${reviewerBadge}
@@ -1288,7 +1641,11 @@
   function getFilteredAll() {
     const q = state.query.trim().toLowerCase();
     const matchedBooks = getFilteredBooks().map((data) => ({ kind: "book", data }));
-    const includeSeries = state.reviewer !== "Bnos Malka Academy" && state.rating === "all" && state.updates === "all";
+    const includeSeries =
+      state.reviewer !== "Bnos Malka Academy" &&
+      state.ratings.length === 0 &&
+      state.category === "all" &&
+      state.updates === "all";
     const matchedSeries = includeSeries
       ? seriesList
           .filter((item) => {
@@ -1309,8 +1666,14 @@
   }
 
   function render() {
-    // Cancel pending metadata lookups for cards that are about to be replaced
-    metaQueue.length = 0;
+    // Cancel pending card-specific metadata lookups for cards about to be replaced,
+    // while keeping any active batch category scan entries intact.
+    for (let i = metaQueue.length - 1; i >= 0; i--) {
+      if (!metaQueue[i].isCategoryScan) {
+        metaInFlight.delete(metaQueue[i].key);
+        metaQueue.splice(i, 1);
+      }
+    }
 
     syncUrl(false);
 
@@ -1324,6 +1687,7 @@
     resetFiltersBtn.hidden = !hasActiveFilters();
     syncUpdatesVisibility();
     renderActiveFilterChips();
+    renderCategoryStatusBar();
     updateResultsCount(filteredCount);
 
     if (filteredCount === 0) {
@@ -1435,20 +1799,22 @@
       seriesSortSelect.value = "series";
     } else {
       state.reviewer = "all";
-      state.rating = "all";
+      state.ratings = [];
       state.grade = "any";
       state.teen = "all";
+      state.category = "all";
       state.updates = "all";
-      state.sort = "author";
+      state.sort = "rating";
       seriesReturnContext = null;
 
       reviewerSelect.value = "all";
       syncRatingOptions();
-      ratingSelect.value = "all";
       gradeSelect.value = "any";
       teenSelect.value = "all";
+      syncCategoryOptions();
+      categorySelect.value = "all";
       updatesSelect.value = "all";
-      sortSelect.value = "author";
+      sortSelect.value = "rating";
       syncModeUI();
     }
 
@@ -1961,10 +2327,26 @@
     render();
   });
 
-  ratingSelect.addEventListener("change", (e) => {
-    state.rating = e.target.value;
-    render();
-  });
+  if (ratingToggleBtn && ratingMultiSelect && ratingMenu) {
+    ratingToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = ratingMenu.hidden;
+      setRatingMenuOpen(willOpen);
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!ratingMenu.hidden && !ratingMultiSelect.contains(e.target)) {
+        setRatingMenuOpen(false);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !ratingMenu.hidden) {
+        setRatingMenuOpen(false);
+        ratingToggleBtn.focus();
+      }
+    });
+  }
 
   gradeSelect.addEventListener("change", (e) => {
     state.grade = e.target.value;
@@ -1975,6 +2357,13 @@
     state.teen = e.target.value;
     render();
   });
+
+  if (categorySelect) {
+    categorySelect.addEventListener("change", (e) => {
+      state.category = e.target.value;
+      render();
+    });
+  }
 
   updatesSelect.addEventListener("change", (e) => {
     state.updates = e.target.value;
