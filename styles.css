@@ -1535,18 +1535,33 @@ select:focus {
 
 @media (max-width: 480px) {
   .book-card {
-    flex-direction: column;
+    flex-direction: row;
     align-items: flex-start;
-    gap: 14px;
+    gap: 12px;
     padding: 14px;
   }
 
   .series-cover-stack {
-    align-self: center;
+    width: 114px;
+    height: 126px;
+  }
+
+  .series-cover-slot.slot-center {
+    width: 70px;
+    height: 106px;
+    top: 10px;
+  }
+
+  .series-cover-slot.slot-left,
+  .series-cover-slot.slot-right {
+    width: 56px;
+    height: 86px;
+    top: 20px;
   }
 
   .book-cover-wrap {
-    align-self: center;
+    width: 90px;
+    height: 135px;
   }
 
   .filters-grid,
