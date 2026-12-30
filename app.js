@@ -284,6 +284,9 @@
   const themeToggleBtn = document.getElementById("themeToggleBtn");
   const themeIcon = themeToggleBtn.querySelector(".theme-icon");
 
+  const SUN_ICON = `<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  const MOON_ICON = `<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+
   // Theme handling (light / dark, persisted in localStorage)
   const THEME_KEY = "book-finder-theme";
   function applyTheme(theme) {
@@ -292,7 +295,7 @@
     themeToggleBtn.setAttribute("aria-pressed", String(isDark));
     themeToggleBtn.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
     themeToggleBtn.setAttribute("title", isDark ? "Switch to light mode" : "Switch to dark mode");
-    themeIcon.textContent = isDark ? "☀️" : "🌙";
+    themeIcon.innerHTML = isDark ? SUN_ICON : MOON_ICON;
   }
 
   function getInitialTheme() {
